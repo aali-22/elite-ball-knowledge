@@ -64,6 +64,10 @@ class Store:
         hit = self._cache.get(key)
         if hit and time.monotonic() - hit[0] < self.ttl:
             return hit[1]
+        # let the stale value go before its replacement is built: the boards parse to about 340 MB, and holding two
+        # copies through a refresh went over the host's 512 MB (Render restarted the server, 2026-12-01 and -02)
+        hit = None
+        self._cache.pop(key, None)
         value = make()
         self._cache[key] = (time.monotonic(), value)
         return value

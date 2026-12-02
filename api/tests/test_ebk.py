@@ -221,6 +221,30 @@ def test_the_server_cannot_write(site):
     assert json.loads(sqlite3.connect(site).execute("SELECT body FROM doc WHERE key = 'strategies'").fetchone()[0])
 
 
+def test_a_refresh_lets_the_stale_value_go_first(tmp_path):
+    """The boards parse to hundreds of MB: a cache refresh must not hold the old copy while it builds the new one."""
+    import gc
+    import weakref
+
+    from ebk.store import Store
+
+    class Big:
+        pass
+
+    store, first = Store(tmp_path / "none.db", ttl=0), Big()
+    old = weakref.ref(first)
+    store._cached("boards", lambda: first)
+    del first
+    freed = []
+
+    def rebuild():
+        gc.collect()
+        freed.append(old() is None)
+        return Big()
+
+    assert isinstance(store._cached("boards", rebuild), Big) and freed == [True]
+
+
 def test_one_rank_per_stat_on_every_page(client):
     """A stat has one rank site-wide: an upcoming game, each side's team page and the compare page read the same league,
     the card and the page count the same findings, and the simulation's shares add up and match its own histogram."""
